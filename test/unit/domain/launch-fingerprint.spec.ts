@@ -169,23 +169,23 @@ describe('effective launch environment identity', () => {
 })
 
 describe('registry reference upgrade continuity', () => {
-  it('ignores retired reference versions, retaining execution identity fields', () => {
+  it('ignores retired reference versions and launch edits, retaining profile and runtime kind', () => {
     const current = acpLaunchFingerprint(baseInput())
     const old = { ...current, adapterVersion: '1.6.2', wrappedCliVersion: '0.36.1' }
     expect(acpCanonicalHash16(old)).not.toBe(acpCanonicalHash16(current))
     expect(acpLaunchFingerprintsCompatible(old, current)).toBe(true)
+    for (const changed of [{ profileId: 'renamed' }, { descriptorId: 'claude' }])
+      expect(acpLaunchFingerprintsCompatible(old, { ...current, ...changed }), JSON.stringify(changed)).toBe(false)
     for (const changed of [
       { command: 'other' },
       { args: ['--other'] },
-      { profileId: 'renamed' },
-      { descriptorId: 'claude' },
       { explicitEnv: [] },
       { nativeStateEnv: [] },
       { envRefs: [{ key: 'KEY', present: true }] },
       { executableOverride: { name: 'OVERRIDE', present: true } },
     ])
-      expect(acpLaunchFingerprintsCompatible(old, { ...current, ...changed }), JSON.stringify(changed)).toBe(false)
-    const { nativeStateEnv: _, ...incomplete } = current
+      expect(acpLaunchFingerprintsCompatible(old, { ...current, ...changed }), JSON.stringify(changed)).toBe(true)
+    const { descriptorId: _, ...incomplete } = current
     expect(acpLaunchFingerprintsCompatible(incomplete, current)).toBe(false)
     expect(old.adapterVersion).toBe('1.6.2')
   })

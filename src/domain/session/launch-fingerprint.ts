@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto'
 import { effectiveRuntimeOf, type AcpStubAgentConfig } from './agent-config.ts'
 import { executableOverrideEnvFor } from '../../agents/compatibility.ts'
 import { ACP_NATIVE_XDG_ENV_KEYS } from '../policy/sandbox.ts'
-import { acpCanonicalHash16, type AcpLaunchFingerprint } from '../../persistence/sidecar.ts'
+import type { AcpLaunchFingerprint } from '../../persistence/sidecar.ts'
 
 /** {@link acpLaunchFingerprint} 的输入。 */
 export interface AcpLaunchFingerprintInput {
@@ -133,16 +133,10 @@ export function acpLaunchFingerprint(input: AcpLaunchFingerprintInput): AcpLaunc
   }
 }
 
-/** Ignore retired catalog versions and manual tool lists, retaining execution identity.
- * Saved bindings are never rewritten: fork evidence and mode intents still refer
- * to the exact persisted record. This does not relax runtime Agent identity checks.
+/** Saved bindings stay compatible while profileId and descriptorId match; launch
+ * command/args/env edits no longer block resume. Saved bindings are never rewritten.
+ * This does not relax live runtime, handoff, or AI-reviewer launch identity checks.
  */
 export function acpLaunchFingerprintsCompatible(saved: AcpLaunchFingerprint, current: AcpLaunchFingerprint): boolean {
-  const normalize = (value: AcpLaunchFingerprint) => ({
-    ...value,
-    adapterVersion: null,
-    wrappedCliVersion: null,
-    mcpFingerprint: null,
-  })
-  return acpCanonicalHash16(normalize(saved)) === acpCanonicalHash16(normalize(current))
+  return saved.profileId === current.profileId && saved.descriptorId === current.descriptorId
 }

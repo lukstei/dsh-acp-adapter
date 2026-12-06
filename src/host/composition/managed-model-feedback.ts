@@ -4,7 +4,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { isOpenCodePeer, openCodeInlineModelFacts } from '../../agents/opencode.ts'
 import type { AcpContextUsageView } from '../../contract/remote.ts'
 import type { AcpStubAgentConfig } from '../../domain/session/agent-config.ts'
-import { acpLaunchFingerprint, acpLaunchFingerprintsCompatible } from '../../domain/session/launch-fingerprint.ts'
+import { acpLaunchFingerprint } from '../../domain/session/launch-fingerprint.ts'
 import type { AcpSessionNotification } from '../../protocol/v1/types.ts'
 import { ACP_SNAPSHOT_FIELD_MAX } from '../../persistence/options-snapshot.ts'
 import {
@@ -110,14 +110,15 @@ export async function clearManagedModelDeliveryFailure(
 
 function inlineModels(binding: AcpBindingData, profile: AcpStubAgentConfig | undefined, models: ReadonlySet<string>) {
   const raw = profile?.env.OPENCODE_CONFIG_CONTENT
-  if (!isOpenCodePeer(binding.agent.name) || !raw || raw.length > 1_048_576) return undefined
-  if (
-    !profile ||
-    !acpLaunchFingerprintsCompatible(
-      binding.launchFingerprint,
-      acpLaunchFingerprint({ profileId: binding.profileId, config: profile }),
-    )
-  )
+  if (!profile || !isOpenCodePeer(binding.agent.name) || !raw || raw.length > 1_048_576) return undefined
+  const current = acpLaunchFingerprint({ profileId: binding.profileId, config: profile })
+  const normalize = (fp: typeof current) => ({
+    ...fp,
+    adapterVersion: null,
+    wrappedCliVersion: null,
+    mcpFingerprint: null,
+  })
+  if (acpCanonicalHash16(normalize(binding.launchFingerprint)) !== acpCanonicalHash16(normalize(current)))
     return undefined
   return openCodeInlineModelFacts(raw, models)
 }

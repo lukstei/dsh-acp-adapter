@@ -1456,7 +1456,7 @@ describe('runtime failure and host disposal ownership', () => {
   )
 
   it.each(['HOME', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'legacy'])(
-    'blocks incompatible %s environment identity after restart without rewriting old bindings',
+    'resumes after a changed %s environment identity',
     async (key) => {
       const { sidecar, root } = sidecarAt()
       const message = user('first')
@@ -1488,7 +1488,6 @@ describe('runtime failure and host disposal ownership', () => {
             },
           })
         } else vi.stubEnv(key, '/test/home-b')
-        const saved = await sidecar.readLatestBinding('drift' as never)
         const next = user('continue'),
           records = { starts: 0, prompts: 0, restores: 0 }
         const close = vi.fn(async () => {})
@@ -1503,13 +1502,10 @@ describe('runtime failure and host disposal ownership', () => {
           factory,
           sidecar,
         )
-        await expect(drain(restarted.stream(request('drift', next)))).rejects.toMatchObject({
-          code: 'ACP_RECONCILIATION_REQUIRED',
-        })
-        expect(records).toEqual({ starts: 0, prompts: 0, restores: 0 })
-        expect(close).toHaveBeenCalledOnce()
-        expect((await sidecar.readRecoveryState('drift' as never))?.cause).toBe('profile-changed')
-        expect(await sidecar.readLatestBinding('drift' as never)).toEqual(saved)
+        await drain(restarted.stream(request('drift', next)))
+        expect(records).toEqual({ starts: 0, prompts: 1, restores: 1 })
+        expect(close).not.toHaveBeenCalled()
+        expect((await sidecar.readRecoveryState('drift' as never))?.kind).toBe('healthy')
       } finally {
         vi.unstubAllEnvs()
         await initial.close()
@@ -1519,6 +1515,76 @@ describe('runtime failure and host disposal ownership', () => {
       }
     },
   )
+
+  it('resumes after launch command, args, and env edits when profile and runtime kind match, while blocking descriptor changes', async () => {
+    const { sidecar, root } = sidecarAt()
+    const message = user('first')
+    const initialConfig: AcpAgentConfig = { ...profile(), runtime: 'codex' }
+    const initial = new AcpProfileAdapter(
+      'test',
+      () => initialConfig,
+      seam(),
+      () => session(message),
+      ledgerFor(sidecar),
+      undefined,
+      runtimeFactory({ starts: 0, prompts: 0, restores: 0 }),
+      sidecar,
+    )
+    let editedAdapter: AcpProfileAdapter | undefined
+    let changedDescriptorAdapter: AcpProfileAdapter | undefined
+    try {
+      await drain(initial.stream(request('launch-edit', message)))
+      await initial.close()
+
+      const editedConfig: AcpAgentConfig = {
+        name: 'Test',
+        command: 'edited-agent',
+        args: ['--flag'],
+        env: { TOKEN: 'edited' },
+        runtime: 'codex',
+      }
+      const next = user('continue')
+      const editedRecords = { starts: 0, prompts: 0, restores: 0 }
+      editedAdapter = new AcpProfileAdapter(
+        'test',
+        () => editedConfig,
+        seam(),
+        () => session(next),
+        ledgerFor(sidecar),
+        undefined,
+        runtimeFactory(editedRecords),
+        sidecar,
+      )
+      await drain(editedAdapter.stream(request('launch-edit', next)))
+      expect(editedRecords).toEqual({ starts: 0, prompts: 1, restores: 1 })
+      expect((await sidecar.readRecoveryState('launch-edit' as never))?.kind).toBe('healthy')
+      await editedAdapter.close()
+
+      const descriptorChanged: AcpAgentConfig = { ...editedConfig, runtime: 'claude' }
+      const blockedRecords = { starts: 0, prompts: 0, restores: 0 }
+      changedDescriptorAdapter = new AcpProfileAdapter(
+        'test',
+        () => descriptorChanged,
+        seam(),
+        () => session(next),
+        ledgerFor(sidecar),
+        undefined,
+        runtimeFactory(blockedRecords),
+        sidecar,
+      )
+      await expect(drain(changedDescriptorAdapter.stream(request('launch-edit', next)))).rejects.toMatchObject({
+        code: 'ACP_RECONCILIATION_REQUIRED',
+      })
+      expect(blockedRecords).toEqual({ starts: 0, prompts: 0, restores: 0 })
+      expect((await sidecar.readRecoveryState('launch-edit' as never))?.cause).toBe('profile-changed')
+    } finally {
+      await initial.close()
+      await editedAdapter?.close()
+      await changedDescriptorAdapter?.close()
+      await sidecar.dispose()
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
 
   it.each([false, true])(
     'keeps normal turns and unrelated jobs live, releasing only the disposed session incarnation (read facade: %s)',

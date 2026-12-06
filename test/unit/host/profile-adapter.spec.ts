@@ -104,9 +104,50 @@ describe('AcpProfileAdapter generation and dispatch boundaries', () => {
         .stream(request('transfer', [message]))
         [Symbol.asyncIterator]()
         .next(),
-    ).rejects.toThrow('selected for this request changed')
+    ).rejects.toMatchObject({ code: 'ACP_PROMPT_NOT_DISPATCHED' })
     expect(spawned).toBe(false)
   })
+
+  it.each(['acp-handoff', 'dsh-acp-adapter/agent-task'] as const)(
+    'enforces live launch identity for %s after launch/env edits on the same profile',
+    async (kind) => {
+      const priorIdentity = profileLaunchIdentityHash('test', profile())
+      const editedProfile = profile('edited-agent', { TOKEN: 'edited' })
+      const source =
+        kind === 'acp-handoff'
+          ? ({ kind, operationId: 'handoff', part: 'delivery', launchIdentity: priorIdentity } as const)
+          : ({
+              kind,
+              sourceSessionId: 'owner',
+              requestKey: 'task',
+              agent: 'test',
+              model: 'mock',
+              profileIdentity: priorIdentity,
+            } as const)
+      const message = createUserMessage({ source, content: [{ type: 'text', text: 'private document' }] })
+      let spawned = false
+      const adapter = new AcpProfileAdapter(
+        'test',
+        () => editedProfile,
+        seam(),
+        () => session(message),
+        new Ledger(),
+        undefined,
+        () => {
+          spawned = true
+          throw new Error('unexpected transport')
+        },
+        durableSidecar,
+      )
+      await expect(
+        adapter
+          .stream(request('transfer', [message]))
+          [Symbol.asyncIterator]()
+          .next(),
+      ).rejects.toMatchObject({ code: 'ACP_PROMPT_NOT_DISPATCHED' })
+      expect(spawned).toBe(false)
+    },
+  )
   it.each(['delivery', 'task'] as const)('checks the %s workspace before acquiring an ACP transport', async (part) => {
     const identity = profileLaunchIdentityHash('test', profile())
     const launchScope = { workspaceId: 'original', cwd: '/workspace' }

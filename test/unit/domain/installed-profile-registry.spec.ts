@@ -24,6 +24,7 @@ import { withSessionFacts } from '../../support/session-facts.ts'
 // 纯内存测试：不 spawn 进程（probe 行为在 llm-stub.spec.ts 用真 mock 覆盖）。
 
 import { ApprovalReviewScope } from '../../../src/host/approval-review/scope.ts'
+import { profileLaunchIdentityHash } from '../../../src/domain/session/launch-fingerprint.ts'
 import { AcpProfileAdapter } from '../../../src/host/composition/profile-adapter.ts'
 import { Config } from '../../../src/host/composition/config.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -97,6 +98,7 @@ class FakeSettingsProvider {
     aiApproval: { get: () => acpSettingsSchema(this.section).aiApproval },
     highRiskAction: { get: () => acpSettingsSchema(this.section).highRiskAction },
     devinReviewModel: { get: () => acpSettingsSchema(this.section).devinReviewModel },
+    reviewSelection: { get: () => acpSettingsSchema(this.section).reviewSelection },
   }
   private watchers: WatchCallback[] = []
 
@@ -430,6 +432,29 @@ it('requires one explicit opt-in for existing and newly added reviewers, indepen
   expect(scopes.every((scope) => !scope.enabled)).toBe(true)
   expect(settings.config.agents.get().work?.openCodeReviewModel).toBe('local/fast')
   expect(seam.spawn).not.toHaveBeenCalled()
+})
+
+it('invalidates AI-reviewer consent when the selected reviewer profile launch command or env changes', async () => {
+  const { ctx, settings } = fakeHarness()
+  const reviewer = { name: 'OpenCode', command: 'opencode', args: ['acp'], env: { TOKEN: 'a' } }
+  const identity = profileLaunchIdentityHash('work', reviewer)
+  settings.seed({
+    agents: { work: reviewer },
+    aiApproval: true,
+    reviewSelection: { profileId: 'work', model: 'local/fast', identity },
+  })
+  const create = vi.spyOn(ApprovalReviewScope, 'forProfile')
+  const seam = { localExecution: true as const, spawn: vi.fn(), resolveExecutable: vi.fn() }
+  await installInstalledProfileRegistry(ctx, settings.config, { subprocess: { ok: true, seam } })
+  const scope = create.mock.results.at(-1)?.value as ApprovalReviewScope
+  expect(scope.enabled).toBe(true)
+  expect(scope.reviewerUnavailable).toBe(false)
+  await settings.mutate([{ op: 'set', path: ['agents', 'work', 'env'], value: { TOKEN: 'b' } }])
+  expect(scope.reviewerUnavailable).toBe(true)
+  await settings.mutate([{ op: 'set', path: ['agents', 'work', 'env'], value: { TOKEN: 'a' } }])
+  expect(scope.reviewerUnavailable).toBe(false)
+  await settings.mutate([{ op: 'set', path: ['agents', 'work', 'command'], value: '/opt/alt/opencode' }])
+  expect(scope.reviewerUnavailable).toBe(true)
 })
 
 describe('acpSettingsSchema', () => {
