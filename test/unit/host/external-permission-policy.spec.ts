@@ -2,7 +2,8 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import type * as acp from '@agentclientprotocol/sdk'
 import AcpPermissionPolicy, {
   type AcpExternalPolicyDecision,
@@ -34,8 +35,8 @@ async function fixture() {
   const ctx = new Context()
   contexts.push(ctx)
   const fiber = await ctx.plugin(AcpPermissionPolicy)
-  const session = Session.create(SessionId(`policy-${contexts.length}`))
-  const agent = { ctx, session, id: session.id, status: 'running' } as Agent
+  const session = createTestSession(SessionId(`policy-${contexts.length}`))
+  const agent = { ctx, session, id: session.id, status: 'running' } as unknown as Agent
   const request: AcpExternalPolicyRequest = { agent, requestId: 'request-1', profile: 'antigravity', params: facts() }
   return { ctx, fiber, agent, request, service: ctx.acpPermissionPolicy }
 }

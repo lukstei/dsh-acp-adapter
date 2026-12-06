@@ -11,7 +11,8 @@ import {
 } from '@deepseek-ai/dsh-attachment'
 import LlmRuntime, { createUserMessage, markAgentLoopRequest, type ContentBlock } from '@deepseek-ai/dsh-llm'
 import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -169,7 +170,7 @@ async function harness(settings: { routeModel?: string; exposeModelConfig?: bool
     imageSupported: boolean | undefined,
     content: ContentBlock[] = [{ type: 'text', text: 'Begin' }],
   ) => {
-    const session = Session.create(SessionId(id))
+    const session = createTestSession(SessionId(id))
     session.append('turn/start', { turn: 1 })
     session.append('step/start', { turn: 1, step: 0 })
     const message = createUserMessage({ source: { kind: 'user' }, content })

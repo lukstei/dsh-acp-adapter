@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import ApprovalService, { type ApprovalRequest } from '@deepseek-ai/dsh-user-approval'
 import type * as acp from '@agentclientprotocol/sdk'
@@ -62,12 +63,12 @@ async function fixture({ service = true, profile = 'antigravity', policy = 'ask'
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(ApprovalService, { policy: 'ask' })
   const fiber = service ? await ctx.plugin(AcpPermissionPolicy) : undefined
-  const session = Session.create(SessionId(`external-policy-${contexts.length}`))
+  const session = createTestSession(SessionId(`external-policy-${contexts.length}`))
   session.append('turn/start', { turn: 1 })
   session.append('approval/policy', { policy: policy === 'never' ? 'never' : 'ask' })
   // Same minimal Agent seam as the owning approval tests; Cordis dispatch and
   // native Session/Approval services are the published implementations.
-  const agent = { ctx, session, id: session.id, status: 'running' } as Agent
+  const agent = { ctx, session, id: session.id, status: 'running' } as unknown as Agent
   let live: Agent | undefined = agent
   const records: AcpPermissionAuditRecord[] = []
   const append = vi.fn(async (record: AcpPermissionAuditRecord): Promise<void> => {
@@ -560,9 +561,9 @@ describe('complete ACP options with an explicitly installed machine policy', () 
 
   it('isolates two live Agent scopes sharing the same external call ID', async () => {
     const f = await fixture()
-    const secondSession = Session.create(SessionId('second-policy-agent'))
+    const secondSession = createTestSession(SessionId('second-policy-agent'))
     secondSession.append('turn/start', { turn: 1 })
-    const second = { ctx: f.ctx, session: secondSession, id: secondSession.id, status: 'running' } as Agent
+    const second = { ctx: f.ctx, session: secondSession, id: secondSession.id, status: 'running' } as unknown as Agent
     const firstScope = createScope(f.ctx, f.agent)
     const secondScope = createScope(f.ctx, second)
     const firstArrived = Promise.withResolvers<void>()

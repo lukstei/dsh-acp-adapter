@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import { Session, SessionId, SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import type { SessionHeader, SessionEvent } from '@deepseek-ai/dsh-session'
 import { SessionAlreadyExistsError, type SessionHandle } from '@deepseek-ai/dsh-session-persistence'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
@@ -40,7 +41,7 @@ async function fixture(repair = false, catalogBarrier = false) {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(SessionProjectionRegistry)
-  const parent = Session.create(SessionId('parent'), [], {
+  const parent = createTestSession(SessionId('parent'), [], {
     version: SESSION_FORMAT_VERSION,
     id: SessionId('parent'),
     createdAt: 1,

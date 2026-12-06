@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry, { AgentModel, modelSelectionProjectionDefinition, type Agent } from '@deepseek-ai/dsh-agent'
-import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { createTestSession } from '../../support/session.ts'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { AcpBindingData, AcpMemberModelSelection, AcpSidecar } from '../../../src/persistence/sidecar.ts'
 import { modeIntentBindingKey } from '../../../src/persistence/sidecar.ts'
@@ -22,8 +24,8 @@ async function harness() {
   const projection = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)
   const route = { provider: 'acp-demo', model: 'model-a' }
   await ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
-  const empty = Session.create(SessionId('model-cold-member'))
-  const source = Session.create(empty.id, [], { ...empty.header, origin: 'subagent', parentSession: SessionId('root') })
+  const empty = createTestSession(SessionId('model-cold-member'))
+  const source = createTestSession(empty.id, [], { ...empty.header, origin: 'subagent', parentSession: SessionId('root') })
   source.append('subagent/descriptor', { version: 3, mode: 'continuable', provider: 'spawn', label: 'member' })
   const sourceModel = new AgentModel(projection.readerFor(source), source, route)
   const used = (model: string) =>
@@ -78,7 +80,7 @@ async function harness() {
     }),
   })
   const restore = (seed = source.snapshotEvents()) => {
-    const restored = Session.create(source.id, seed, source.header)
+    const restored = createTestSession(source.id, seed, source.header)
     const beforePublication = restored.seq
     const detachSession = ctx.sessions.enter(restored)
     ctx.sessions.announce(restored)

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import { SubagentRunId } from '@deepseek-ai/dsh-subagent'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
@@ -71,7 +72,7 @@ async function fixture() {
   ctx.provide('workingDirectory', { get: () => process.cwd(), ensure: async () => process.cwd() } as never)
   await ctx.plugin(NativeBash, { enableRunInBackground: false })
   function agent(id: string): Agent {
-    const session = Session.create(SessionId(id))
+    const session = createTestSession(SessionId(id))
     session.append('turn/start', { turn: 1 })
     return { id: session.id, session, ctx, options: { provider: 'fixture' } } as unknown as Agent
   }

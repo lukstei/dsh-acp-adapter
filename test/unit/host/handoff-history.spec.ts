@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../../support/session.ts'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { handoffHistoryPage } from '../../../src/host/tools/handoff-history-page.ts'
 import { installHandoffHistory } from '../../../src/host/tools/handoff-history.ts'
 
 function transcript(text = 'A') {
-  const session = Session.create(SessionId('source'))
+  const session = createTestSession(SessionId('source'))
   const add = (turn: number, user: string, answer: string, cancelled = false) => {
     session.append('turn/start', { turn })
     session.append(
@@ -102,7 +103,7 @@ describe('history handed to an independent session', () => {
   })
 
   it('searches the visible replacement at the handoff cut', () => {
-    const session = Session.create(SessionId('replacement'))
+    const session = createTestSession(SessionId('replacement'))
     session.append('turn/start', { turn: 1 })
     const user = (text: string) => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
     const original = session.append('user/message', user('original note'), { surfaceOp: 'append' }).seq

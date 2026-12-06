@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { AcpRemoteService, type AcpAgentSessionControlLike } from '../../../src/remote/service.ts'
 import type { AcpAgentSessionSnapshotView, AcpRecoveryView } from '../../../src/contract/remote.ts'
 
@@ -168,8 +170,9 @@ describe('Agent controls snapshot stream', () => {
     const chosen = { ...snapshot(), preselection: true, preselectionRevision: 1, preselected: [choice] } as const
     const abort = new AbortController()
     try {
+      await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionStore)
-      ctx.sessions.create(SessionId(target.sessionId))
+      await createLiveSession(ctx, { id: SessionId(target.sessionId) })
       let entries = 0
       const failing = ctx.on('session/flush', async () => {
         if (++entries === 2) bothEntered.resolve()

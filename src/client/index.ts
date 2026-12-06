@@ -118,6 +118,7 @@ export const inject = [
   'sidebarRight',
   'configForms',
   'remote.settings',
+  'remote.models',
   'remote.session',
   'remote.workspace',
 ] as const
@@ -385,7 +386,7 @@ async function registerUi(ctx: ClientContext): Promise<void> {
   )
   const transitionModelLabels = {
     loadModelCatalog: async () => {
-      const result = await ctx.remote.session.modelCatalog()
+      const result = await ctx.remote.models.catalog()
       return result.ok ? result.value : null
     },
     profileName: (provider: string) => {
@@ -723,7 +724,7 @@ async function registerUi(ctx: ClientContext): Promise<void> {
   const defaultListeners = new Set<() => void>()
   const getDefaultSelection = (): Promise<Selection | undefined> => {
     if (defaultRead) return defaultRead
-    const current: Promise<Selection | undefined> = ctx.remote.session.modelCatalog().then(
+    const current: Promise<Selection | undefined> = ctx.remote.models.catalog().then(
       (result) => {
         if (defaultRead !== current) return undefined
         if (result.ok) return result.value.default

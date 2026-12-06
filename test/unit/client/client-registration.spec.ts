@@ -19,6 +19,7 @@ describe('client contribution', () => {
       'sidebarRight',
       'configForms',
       'remote.settings',
+      'remote.models',
       'remote.session',
       'remote.workspace',
     ])

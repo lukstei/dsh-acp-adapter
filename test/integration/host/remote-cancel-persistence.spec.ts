@@ -4,7 +4,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId, Session } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestSession } from '../../support/session.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import * as NativeExecutor from '@deepseek-ai/dsh-tool-registry-native'
@@ -34,6 +37,7 @@ async function harness(cancelAt = 1, emitText = true, atomicSteering = false) {
   const ctx = new Context()
   cleanup.push(() => ctx.fiber.dispose())
   await ctx.plugin(LlmRuntime)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
@@ -162,7 +166,7 @@ describe('remote cancellation through the published native AgentLoop', () => {
     expect(messages).toHaveLength(2)
     expect(messages[0]).toEqual(firstMessage)
     expect(messages[1]).toMatchObject({ data: { interrupted: true } })
-    const restored = Session.create(
+    const restored = createTestSession(
       h.session.id,
       JSON.parse(JSON.stringify(h.session.snapshotEvents())),
       h.session.header,
@@ -197,7 +201,7 @@ describe('remote cancellation through the published native AgentLoop', () => {
             ),
         ),
     ).toBe(true)
-    const restored = Session.create(h.session.id, JSON.parse(JSON.stringify(events)), h.session.header)
+    const restored = createTestSession(h.session.id, JSON.parse(JSON.stringify(events)), h.session.header)
     expect(restored.deriveMessages()).toEqual(h.session.deriveMessages())
     expect(messages[0]).toMatchObject({
       data: {

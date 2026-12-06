@@ -17,8 +17,9 @@ import { fakeToolBatch } from '../../fixtures/tool-batch-testing.ts'
 import { PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcRunRequest, PtcRunResult } from '@deepseek-ai/dsh-ptc-runtime'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import { createTestSession, restoreTestSession } from '../../support/session.ts'
 import type { RequestPermissionRequest, CreateElicitationRequest } from '@agentclientprotocol/sdk'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
@@ -50,7 +51,7 @@ function withInitiator<T>(_agent: unknown, operation: () => T): T {
 }
 
 function createFeedbackSession(source: unknown = { kind: 'user' }): Session {
-  const session = Session.create(SessionId('lead'))
+  const session = createTestSession(SessionId('lead'))
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   session.append(
@@ -67,9 +68,9 @@ function restoreFeedbackSession(
   header: Session['header'] = source.header,
   eventState: 'detached' | 'shared-frozen' = 'shared-frozen',
 ): Session {
-  return Session.fromRestore(
+  return restoreTestSession(
     SessionId('lead'),
-    events as Parameters<typeof Session.fromRestore>[1],
+    events as readonly SessionEvent[],
     header,
     source.inheritedEventCount,
     eventState,
@@ -236,7 +237,7 @@ function createBridgeFixture(
       }
   if (withSession && role === 'teammate') {
     const original = session as Session
-    session = Session.create(original.id, original.snapshotEvents(), {
+    session = createTestSession(original.id, original.snapshotEvents(), {
       ...original.header,
       origin: 'subagent',
       parentSession: SessionId('team-root'),
