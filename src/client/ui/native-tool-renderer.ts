@@ -4,12 +4,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {
   ChatNodeViewProps,
   ChatNodeOwnerProps,
+  ChatNodeInjected,
   ChatConversationViewNode,
 } from '@deepseek-ai/dsh-client-ui-chat/client'
-import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { SlotInjectFace, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 type NativeOwner = ChatNodeOwnerProps &
-  Pick<ChatNodeViewProps, 'useDisclosure' | 'useGroupAction'> & {
+  SlotInjectFace<ChatNodeInjected> & {
     node: ChatConversationViewNode
   }
 export type NativeToolOwner = NativeOwner & { node: ChatNodeViewProps<'tool-call'>['node'] }
@@ -18,8 +19,10 @@ export type NativeToolOwner = NativeOwner & { node: ChatNodeViewProps<'tool-call
 export const NativeTerminalOutputNotice = createContext<string | undefined>(undefined)
 export function nativeOwner(props: NativeOwner): NativeOwner {
   const {
+    useTurnData,
     useDisclosure,
     useGroupAction,
+    usePresentation,
     groupPart,
     cwd,
     openFile,
@@ -28,11 +31,14 @@ export function nativeOwner(props: NativeOwner): NativeOwner {
     forkAt,
     loadImage,
     turnProcess,
+    stepRunsGrouped,
     node,
   } = props
   return {
+    useTurnData,
     useDisclosure,
     useGroupAction,
+    usePresentation,
     ...(groupPart === undefined ? {} : { groupPart }),
     cwd,
     openFile,
@@ -41,6 +47,7 @@ export function nativeOwner(props: NativeOwner): NativeOwner {
     forkAt,
     loadImage,
     turnProcess,
+    ...(stepRunsGrouped === undefined ? {} : { stepRunsGrouped }),
     node,
   }
 }
