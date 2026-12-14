@@ -536,7 +536,11 @@ it.each([
       policyVersion: '1',
       review,
     },
-    approval: { request: vi.fn(), evaluateExternal: vi.fn(async () => decision) },
+    approval: {
+      request: vi.fn(),
+      evaluateExternal: vi.fn(async () => decision),
+      evaluateBinary: vi.fn(async () => decision),
+    },
   })
   const result = await f.handle(request())
   expect(result.outcome).toEqual(option ? { outcome: 'selected', optionId: option } : { outcome: 'cancelled' })
@@ -560,7 +564,11 @@ it('an OpenCode human-only request can still be denied by policy, and cannot tak
     const f = fixture({
       permissionProfile: undefined,
       humanReviewOnly: true,
-      approval: { request: vi.fn(), evaluateExternal: vi.fn(async () => decision) },
+      approval: {
+        request: vi.fn(),
+        evaluateExternal: vi.fn(async () => decision),
+        evaluateBinary: vi.fn(async () => decision),
+      },
     })
     await expect(f.handle(request())).resolves.toMatchObject({ outcome: { optionId: 'deny-original-id' } })
     expect(f.ask).toHaveBeenCalledTimes(decision === 'allow-once' ? 1 : 0)

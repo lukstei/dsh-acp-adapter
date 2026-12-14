@@ -410,7 +410,11 @@ describe('native ACP permission bridge', () => {
         getAgent: () => livePermissionAgent,
       })
       const options = [option('a', 'Allow', 'allow_once'), option('r', 'Reject', 'reject_once')]
-      if (surface === 'question') options.push(option('session', 'Allow for session', 'allow_always'))
+      if (surface === 'question')
+        options.push(
+          option('session', 'Allow for session', 'allow_always'),
+          option('session-other', 'Allow for other scope', 'allow_always'),
+        )
       const path = '/work/notes.md'
       const cardFor = async (rawInput: Record<string, unknown>, locations: acp.ToolCallLocation[]) => {
         await handler({ ...params(options), toolCall: { toolCallId: 'read', kind: 'read', rawInput, locations } })

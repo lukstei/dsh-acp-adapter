@@ -40,6 +40,7 @@ function request(): acp.RequestPermissionRequest {
       { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
       { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
       { optionId: 'deny', kind: 'reject_once', name: 'Deny' },
+      { optionId: 'always-other', kind: 'allow_always', name: 'Always allow other scope' },
     ],
   }
 }
@@ -400,7 +401,12 @@ describe('complete ACP options with an explicitly installed machine policy', () 
       expect(surface).toContain('printf fixture-only')
     }
     expect(binary).not.toMatch(/Allow once|Deny/)
-    expect(rich.options?.map((option) => option.label)).toEqual(['Allow once', 'Always allow', 'Deny'])
+    expect(rich.options?.map((option) => option.label)).toEqual([
+      'Allow once',
+      'Always allow',
+      'Deny',
+      'Always allow other scope',
+    ])
     expect(f.feedback).not.toHaveBeenCalled()
   })
 
@@ -504,7 +510,12 @@ describe('complete ACP options with an explicitly installed machine policy', () 
       expect(await pending).toEqual(selected('once'))
       expect(captured[0]!.params).toMatchObject({
         sessionId: 'external-session',
-        options: [{ optionId: 'once', kind: 'allow_once' }, { optionId: 'always' }, { optionId: 'deny' }],
+        options: [
+          { optionId: 'once', kind: 'allow_once' },
+          { optionId: 'always' },
+          { optionId: 'deny' },
+          { optionId: 'always-other' },
+        ],
         toolCall: { rawInput: { command: 'printf fixture-only' } },
       })
       expect(f.records[1]!.data).toMatchObject({ agentSessionId: 'external-session', optionId: 'once' })

@@ -629,7 +629,11 @@ function binaryChoiceLine(scope: string, option: acp.PermissionOption): string |
   return standard.includes(name) ? undefined : `${scope}: ${name}`
 }
 
-/** The native binary card must not discard an offered decision or authorization scope. */
+/**
+ * Standard tool gates can offer a persistent allow alongside one-shot choices.
+ * Keep the one-shot decision on the binary card and withhold the persistent
+ * option; any other extra option keeps the complete-choice question card.
+ */
 function binaryApprovalOptions(options: readonly acp.PermissionOption[]):
   | {
       allow: acp.PermissionOption
@@ -638,7 +642,17 @@ function binaryApprovalOptions(options: readonly acp.PermissionOption[]):
   | undefined {
   const allows = options.filter((option) => option.kind === 'allow_once')
   const rejects = options.filter((option) => option.kind === 'reject_once')
-  if (allows.length !== 1 || rejects.length > 1 || options.length !== allows.length + rejects.length) return undefined
+  const persistentAllows = options.filter((option) => option.kind === 'allow_always')
+  if (
+    allows.length !== 1 ||
+    rejects.length > 1 ||
+    persistentAllows.length > 1 ||
+    options.length !== allows.length + rejects.length + persistentAllows.length
+  ) {
+    return undefined
+  }
+  // edge case: a persistent allow without reject is a scope-selection question, not a tool gate.
+  if (persistentAllows.length > 0 && rejects.length === 0) return undefined
   const names = options.map((option) => visibleCommand(option.name).trim())
   if (names.some((name) => name === '') || new Set(names).size !== names.length) return undefined
   return { allow: allows[0]!, ...(rejects[0] === undefined ? {} : { reject: rejects[0] }) }
