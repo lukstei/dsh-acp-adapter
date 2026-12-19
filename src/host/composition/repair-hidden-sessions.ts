@@ -169,7 +169,7 @@ export async function repairHiddenAcpSessions(
     } catch (error) {
       if (signal.aborted) return
       if (error instanceof SessionAlreadyOwnedError || error instanceof SessionPersistenceNotFoundError) continue
-      ctx.logger.warn('Could not refresh a historical ACP session in the session list.')
+      ctx.logger.warn(`Could not refresh historical ACP session "${id}" in the session list: ${String(error)}`)
     }
   }
   if (repaired.size === 0 || signal.aborted) return
