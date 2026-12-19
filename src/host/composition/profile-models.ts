@@ -25,7 +25,16 @@ import { acpSelectValues } from './session-controls.ts'
 import type { AcpProfileRuntime } from './profile-adapter.ts'
 
 export function snapshotProfile(profile: AcpStubAgentConfig | undefined): AcpStubAgentConfig | undefined {
-  return profile === undefined ? undefined : { ...profile, args: [...profile.args], env: { ...profile.env } }
+  return profile === undefined
+    ? undefined
+    : {
+        ...profile,
+        args: [...profile.args],
+        env: { ...profile.env },
+        ...(profile.modelDefaultReasoningEfforts !== undefined && {
+          modelDefaultReasoningEfforts: { ...profile.modelDefaultReasoningEfforts },
+        }),
+      }
 }
 
 export interface ProfileGeneration {
@@ -194,12 +203,19 @@ export class ProfileModelCatalog {
     const found = models.find((entry) => entry.id === model)
     // Reasoning on a managed route belongs to the selected model's live
     // session controls. A provider-wide probe describes a different session.
+    const liveConfig = this.readConfig() ?? generation.config
+    const perModelDefaults = liveConfig.modelDefaultReasoningEfforts
+    const preferredDefaultEffort =
+      perModelDefaults !== undefined && Object.hasOwn(perModelDefaults, model)
+        ? perModelDefaults[model]
+        : liveConfig.defaultReasoningEffort
     const reasoning = isAcpAgentManagedModel(model)
       ? undefined
       : reasoningInfoFromConfigOptions(
           generation.probe.configOptionsForModel === undefined
             ? generation.probe.configOptions?.(provider)
             : generation.probe.configOptionsForModel(provider, model),
+          preferredDefaultEffort,
         )
     const { inputModalities: _probeModalities, ...identity } = found ?? { provider, id: model, name: model }
     const inputModalities = this.currentInputModalities(provider, model, generation)

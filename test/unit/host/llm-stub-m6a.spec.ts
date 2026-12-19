@@ -44,6 +44,16 @@ describe('ACP catalog reasoning metadata', () => {
     expect(info?.efforts[0]?.name).toBe('Low')
   })
 
+  it('prefers configured defaultEffort when advertised and falls back otherwise', () => {
+    expect(reasoningInfoFromConfigOptions([effortOption('thought_level', 'high')], 'low')?.defaultEffort).toBe('low')
+    expect(reasoningInfoFromConfigOptions([effortOption('thought_level', 'high')], 'unknown')?.defaultEffort).toBe(
+      'high',
+    )
+    expect(reasoningInfoFromConfigOptions([effortOption('thought_level', 'missing')], 'unknown')?.defaultEffort).toBe(
+      undefined,
+    )
+  })
+
   it('maps a proven generic reasoning_effort id without translating Agent labels', () => {
     const info = reasoningInfoFromConfigOptions([effortOption('', 'max', ' reasoning-effort ')])
     expect(info?.defaultEffort).toBe('max')

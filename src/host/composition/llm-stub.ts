@@ -122,6 +122,7 @@ type AcpVerifiedModelCatalog = Pick<
 /** Resolve ACP thought-level metadata into DSH's adapter-owned reasoning shape. */
 export function reasoningInfoFromConfigOptions(
   configOptions: readonly acp.SessionConfigOption[] | undefined,
+  preferredDefaultEffort?: string,
 ): LlmModelReasoningInfo | undefined {
   const option = acpSelectOption(configOptions, 'reasoning')
   if (!option) return undefined
@@ -140,9 +141,15 @@ export function reasoningInfoFromConfigOptions(
     }))
   if (efforts.length === 0) return undefined
   const current = String(option.currentValue)
+  const defaultEffort =
+    preferredDefaultEffort !== undefined && efforts.some((effort) => effort.id === preferredDefaultEffort)
+      ? preferredDefaultEffort
+      : efforts.some((effort) => effort.id === current)
+        ? current
+        : undefined
   return {
     efforts,
-    ...(efforts.some((effort) => effort.id === current) ? { defaultEffort: ReasoningEffortId(current) } : {}),
+    ...(defaultEffort === undefined ? {} : { defaultEffort: ReasoningEffortId(defaultEffort) }),
   }
 }
 

@@ -91,6 +91,29 @@ function agentConfigOf(id: string, raw: unknown): AcpAgentConfig {
     (typeof delegatedMode !== 'string' || !delegatedMode.trim() || delegatedMode.length > ACP_CONFIG_IDENTIFIER_MAX)
   )
     throw new TypeError('dsh-acp settings: invalid delegated Agent mode')
+  const defaultReasoningEffort = raw['defaultReasoningEffort']
+  if (
+    defaultReasoningEffort !== undefined &&
+    (typeof defaultReasoningEffort !== 'string' ||
+      !defaultReasoningEffort.trim() ||
+      defaultReasoningEffort.length > ACP_CONFIG_IDENTIFIER_MAX)
+  )
+    throw new TypeError(`dsh-acp settings: agents.${id}.defaultReasoningEffort must be a non-empty string`)
+  const modelDefaultReasoningEfforts = raw['modelDefaultReasoningEfforts']
+  if (
+    modelDefaultReasoningEfforts !== undefined &&
+    (!isPlainObject(modelDefaultReasoningEfforts) ||
+      !Object.entries(modelDefaultReasoningEfforts).every(
+        ([modelId, effort]) =>
+          modelId.length > 0 &&
+          typeof effort === 'string' &&
+          effort.trim().length > 0 &&
+          effort.length <= ACP_CONFIG_IDENTIFIER_MAX,
+      ))
+  )
+    throw new TypeError(
+      `dsh-acp settings: agents.${id}.modelDefaultReasoningEfforts must be a map of model ids to non-empty effort ids`,
+    )
   const nativeFileTools = raw['nativeFileTools']
   if (
     nativeFileTools !== undefined &&
@@ -142,6 +165,12 @@ function agentConfigOf(id: string, raw: unknown): AcpAgentConfig {
       openCodeProjectTools: openCodeProjectTools.map(({ directory, tool }) => ({ directory, tool })),
     }),
     ...(delegatedMode !== undefined && { delegatedMode }),
+    ...(defaultReasoningEffort !== undefined && { defaultReasoningEffort: defaultReasoningEffort.trim() }),
+    ...(modelDefaultReasoningEfforts !== undefined && {
+      modelDefaultReasoningEfforts: Object.fromEntries(
+        Object.entries(modelDefaultReasoningEfforts).map(([modelId, effort]) => [modelId, (effort as string).trim()]),
+      ),
+    }),
     ...(nativeFileWorkspaces !== undefined && { nativeFileWorkspaces: [...new Set<string>(nativeFileWorkspaces)] }),
     ...(nativeFileTools !== undefined && {
       nativeFileTools: nativeFileToolNames.filter((name) => nativeFileTools.includes(name)),
@@ -259,6 +288,8 @@ const AgentSchema = z.object({
   openCodeReviewModel: z.string(),
   openCodeProjectTools: z.union([z.array(z.object({ directory: z.string().required(), tool: z.string().required() }))]),
   delegatedMode: z.string(),
+  defaultReasoningEffort: z.string(),
+  modelDefaultReasoningEfforts: z.dict(z.string()),
   nativeFileWorkspaces: z.union([z.array(z.string())]),
   nativeFileTools: z.union([z.array(z.union(nativeFileToolNames.map((name) => z.const(name))))]),
   // The business validator accepts active identities and one retained retirement marker.

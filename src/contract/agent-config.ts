@@ -66,6 +66,10 @@ export interface AcpStubAgentConfig {
   openCodeProjectTools?: readonly OpenCodeProjectTool[]
   /** Exact native mode ID requested for fresh delegated sessions of this profile. */
   delegatedMode?: string
+  /** Optional preferred default reasoning effort id when advertised by the model (upstream #164). */
+  defaultReasoningEffort?: string
+  /** Optional per-model default reasoning effort overrides keyed by declared model id (upstream #164). */
+  modelDefaultReasoningEfforts?: Record<string, string>
   nativeFileTools?: readonly NativeFileToolName[]
   /** Exact local workspace directories whose native file operations the user enabled. */
   nativeFileWorkspaces?: readonly string[]
