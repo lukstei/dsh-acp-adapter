@@ -15,6 +15,8 @@ import {
   type AcpPermissionAuditRecord,
   type AcpNativePermissionBridgeDeps,
 } from '../../../src/domain/policy/permissions.ts'
+import { profilePermissionHandlers } from '../../../src/host/composition/profile-permissions.ts'
+import { SessionReviewActivity } from '../../../src/host/approval-review/session-activity.ts'
 
 function request(): RequestPermissionRequest {
   return {
@@ -615,3 +617,102 @@ it.each([
     expect(f.records.at(-1)?.data).toMatchObject({ decisionVia: 'native-question' })
   },
 )
+
+it('forwards unmodified policyToolCall to external policy while keeping summarized params for presentation', async () => {
+  const evaluateBinary = vi.fn(async () => 'allow-once' as const)
+  const originalToolCall = {
+    toolCallId: 'patch-call-1',
+    kind: 'edit' as const,
+    name: 'apply_patch',
+    rawInput: { input: '*** Begin Patch\n*** Update File: a.ts\n*** End Patch' },
+  }
+  const f = fixture({
+    permissionProfile: 'antigravity',
+    verifiedToolName: 'apply_patch',
+    policyToolCall: originalToolCall,
+    approval: {
+      request: vi.fn(),
+      evaluateExternal: vi.fn(async () => 'allow-once' as const),
+      evaluateBinary,
+    },
+  })
+  const presented = {
+    ...request(),
+    toolCall: {
+      toolCallId: 'patch-call-1',
+      kind: 'edit' as const,
+      name: 'apply_patch',
+      title: 'apply_patch: a.ts',
+      rawInput: { files: ['a.ts'] },
+    },
+  }
+  await expect(f.handle(presented)).resolves.toMatchObject({ outcome: { outcome: 'selected' } })
+  expect(evaluateBinary).toHaveBeenCalledTimes(1)
+  expect(evaluateBinary.mock.calls[0]![0].params.toolCall.rawInput).toEqual(originalToolCall.rawInput)
+  expect(presented.toolCall.rawInput).toEqual({ files: ['a.ts'] })
+  expect(f.records[0]?.data.phase).toBe('asked')
+})
+
+it('propagates policyToolCall via profilePermissionHandlers with and without reviewContext', async () => {
+  const evaluateBinary = vi.fn(async () => 'allow-once' as const)
+  const rawPatch = {
+    toolCallId: 'patch-call-raw',
+    kind: 'edit' as const,
+    name: 'apply_patch',
+    rawInput: { input: '*** Begin Patch\n*** Update File: raw.ts\n*** End Patch' },
+  }
+  const contextToolCall = {
+    toolCallId: 'patch-call-ctx',
+    kind: 'edit' as const,
+    name: 'apply_patch',
+    rawInput: { input: '*** Begin Patch\n*** Update File: ctx.ts\n*** End Patch' },
+  }
+  const agent = {}
+  const handlers = profilePermissionHandlers('session-1', { name: 'antigravity' } as never, 'antigravity', {
+    questions: () => ({
+      getAgent: () => agent,
+      approval: {
+        request: vi.fn(),
+        evaluateExternal: vi.fn(async () => 'allow-once' as const),
+        evaluateBinary,
+      },
+    }),
+    reviewScope: () => undefined,
+    reviewModels: () => undefined as never,
+    reviewActivity: new SessionReviewActivity(),
+    sidecar: undefined,
+    log: undefined,
+  })
+  const presented = {
+    ...request(),
+    toolCall: {
+      toolCallId: 'patch-call-presented',
+      kind: 'edit' as const,
+      name: 'apply_patch',
+      title: 'apply_patch: raw.ts',
+      rawInput: { files: ['raw.ts'], toolSummary: 'Update raw.ts' },
+    },
+  }
+
+  // Without reviewContext, explicit policyToolCall still reaches external policy.
+  await handlers.onPermissionRequest(presented, undefined, undefined, undefined, 'apply_patch', rawPatch)
+  expect(evaluateBinary.mock.calls[0]![0].params.toolCall.rawInput).toEqual(rawPatch.rawInput)
+  expect(presented.toolCall.rawInput).toEqual({ files: ['raw.ts'], toolSummary: 'Update raw.ts' })
+
+  // Explicit policyToolCall takes precedence over reviewContext.toolCall.
+  const reviewContext = {
+    task: 'patch',
+    sessionModel: undefined,
+    verifiedActorCwd: undefined,
+    agent: undefined,
+    toolCall: contextToolCall,
+    current: () => true,
+    humanOnly: false,
+  }
+  await handlers.onPermissionRequest(presented, undefined, undefined, reviewContext as never, 'apply_patch', rawPatch)
+  expect(evaluateBinary.mock.calls[1]![0].params.toolCall.rawInput).toEqual(rawPatch.rawInput)
+
+  // When policyToolCall is absent, reviewContext.toolCall is used.
+  await handlers.onPermissionRequest(presented, undefined, undefined, reviewContext as never, 'apply_patch', undefined)
+  expect(evaluateBinary.mock.calls[2]![0].params.toolCall.rawInput).toEqual(contextToolCall.rawInput)
+})

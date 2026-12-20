@@ -3871,4 +3871,145 @@ setInterval(() => {}, 1 << 30);
     }
   })
 
+  it.each(['antigravity', 'claude'] as const)(
+    'summarizes apply_patch presentation to modified file paths for %s',
+    async (profile) => {
+      const { lease, server } = await setup(profile, ['apply_patch'], false)
+      lease.beginPrompt(new AbortController().signal)
+
+      const single = lease.presentTool!({
+        toolCallId: `${profile}-patch-single`,
+        name: profile === 'antigravity' ? `mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+        title: profile === 'antigravity' ? `Run mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+        kind: 'other',
+        rawInput: {
+          input: '*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old\n+new\n*** End Patch',
+          toolSummary: 'Update src/a.ts',
+        },
+      })
+      expect(single).toMatchObject({
+        name: 'apply_patch',
+        kind: 'edit',
+        title: 'apply_patch: src/a.ts',
+        rawInput: {
+          files: ['src/a.ts'],
+          toolSummary: 'Update src/a.ts',
+        },
+      })
+
+      const multi = lease.presentTool!({
+        toolCallId: `${profile}-patch-multi`,
+        name: profile === 'antigravity' ? `mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+        title: 'apply_patch',
+        kind: 'other',
+        rawInput: {
+          input: [
+            '*** Begin Patch',
+            '*** Add File: src/new.ts',
+            '+hello',
+            '*** Update File: src/old.ts',
+            '*** Move to: src/renamed.ts',
+            '@@',
+            '-secret content',
+            '+new content',
+            '*** Delete File: src/dead.ts',
+            '*** Update File: src/new.ts',
+            '*** End Patch',
+          ].join('\n'),
+        },
+      })
+      expect(multi).toMatchObject({
+        name: 'apply_patch',
+        kind: 'edit',
+        title: 'apply_patch: 4 files',
+        rawInput: {
+          files: ['src/new.ts', 'src/old.ts', 'src/renamed.ts', 'src/dead.ts'],
+        },
+      })
+      expect(JSON.stringify(multi.rawInput)).not.toContain('secret content')
+
+      const empty = lease.presentTool!({
+        toolCallId: `${profile}-patch-empty`,
+        name: profile === 'antigravity' ? `mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+        title: 'apply_patch',
+        kind: 'other',
+        rawInput: { input: '*** Begin Patch\n*** End Patch' },
+      })
+      expect(empty).toMatchObject({
+        name: 'apply_patch',
+        kind: 'edit',
+        title: 'apply_patch',
+        rawInput: { files: [] },
+      })
+    },
+  )
+
+  it('summarizes deferred CodeBuddy apply_patch presentation from deferred params', async () => {
+    const { lease, server, permission } = await setup('codebuddy', ['apply_patch'], false)
+    lease.beginPrompt(new AbortController().signal)
+    const wrapped: RequestPermissionRequest = {
+      ...permission(),
+      toolCall: {
+        toolCallId: 'codebuddy-deferred-patch',
+        name: 'DeferExecuteTool',
+        rawInput: {
+          toolName: `mcp__${server.name}__apply_patch`,
+          params: {
+            input: '*** Begin Patch\n*** Update File: src/deferred.ts\n@@\n-old\n+new\n*** End Patch',
+            toolSummary: 'Update deferred.ts',
+          },
+        },
+      },
+    }
+    expect(await lease.inspectPermission!(wrapped)).toMatchObject({
+      reason: 'approval-required',
+      toolName: 'apply_patch',
+      identitySource: 'codebuddy-deferred-input',
+    })
+    expect(lease.presentTool!(wrapped.toolCall)).toMatchObject({
+      name: 'apply_patch',
+      kind: 'edit',
+      title: 'apply_patch: src/deferred.ts',
+      rawInput: {
+        files: ['src/deferred.ts'],
+        toolSummary: 'Update deferred.ts',
+      },
+    })
+    expect(lease.presentTool!(wrapped.toolCall, { summarize: false })).toMatchObject({
+      name: 'apply_patch',
+      kind: 'edit',
+      title: 'apply_patch',
+      rawInput: {
+        input: '*** Begin Patch\n*** Update File: src/deferred.ts\n@@\n-old\n+new\n*** End Patch',
+        toolSummary: 'Update deferred.ts',
+      },
+    })
+  })
+
+  it.each(['antigravity', 'claude'] as const)(
+    'preserves full apply_patch rawInput when presentTool summarize is false for %s',
+    async (profile) => {
+      const { lease, server } = await setup(profile, ['apply_patch'], false)
+      lease.beginPrompt(new AbortController().signal)
+      const rawPatch = {
+        input: '*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old\n+new\n*** End Patch',
+        toolSummary: 'Update src/a.ts',
+      }
+      const presented = lease.presentTool!(
+        {
+          toolCallId: `${profile}-patch-unsummarized`,
+          name: profile === 'antigravity' ? `mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+          title: profile === 'antigravity' ? `Run mcp_${server.name}_apply_patch` : `mcp__${server.name}__apply_patch`,
+          kind: 'other',
+          rawInput: rawPatch,
+        },
+        { summarize: false },
+      )
+      expect(presented).toMatchObject({
+        name: 'apply_patch',
+        kind: 'edit',
+        rawInput: rawPatch,
+      })
+    },
+  )
 })

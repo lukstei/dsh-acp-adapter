@@ -1,6 +1,7 @@
 import type * as acp from '@agentclientprotocol/sdk'
 import { isOpenCodeChildPermission, isOpenCodePeer } from '../../agents/opencode.ts'
 import { devinPermissionIdentity, isDevinMcpRequest } from '../../agents/devin.ts'
+import { summarizeApplyPatchPresentation } from '../../agents/mcp-tool.ts'
 import {
   discardPermissionResponse,
   rejectPermissionOnce,
@@ -175,8 +176,21 @@ async function decidePermission(
   const sessionModel = input?.model?.()
   const intent = input?.capture?.()
   let denial: AcpPermissionFeedback | undefined
+  // Normalize once without summarizing so policy keeps the bare tool name, kind,
+  // and unpacked rawInput while the approval card shows only the patch file list.
+  const policyToolCall = lease?.presentTool?.(request.toolCall, { summarize: false }) ?? request.toolCall
+  const patchSummary =
+    verifiedToolName === 'apply_patch' ? summarizeApplyPatchPresentation(policyToolCall.rawInput) : undefined
+  const presentedToolCall =
+    patchSummary === undefined
+      ? policyToolCall
+      : {
+          ...policyToolCall,
+          rawInput: patchSummary.rawInput,
+          ...(patchSummary.title !== undefined ? { title: patchSummary.title } : {}),
+        }
   const pending = handler(
-    { ...request, toolCall: lease?.presentTool?.(request.toolCall) ?? request.toolCall },
+    { ...request, toolCall: presentedToolCall },
     approvalSignal,
     (feedback) => {
       denial = feedback
@@ -207,6 +221,7 @@ async function decidePermission(
           (inspected.reason === 'identity-unmatched' ? inspected.titleMatchesCurrentTool === true : !verifiedToolName)),
     },
     verifiedToolName,
+    policyToolCall,
   )
   // Recheck after the race, even when the answer resolved in the same microtask as cancellation.
   const response = await raceAbort(pending, approvalSignal, cancelled)

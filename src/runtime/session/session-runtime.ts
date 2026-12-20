@@ -136,6 +136,7 @@ export interface AcpSessionRuntimeOptions {
     onPolicyDenial?: (feedback: AcpPermissionFeedback) => void,
     reviewContext?: AcpPermissionReviewContext,
     verifiedToolName?: string,
+    policyToolCall?: acp.ToolCallUpdate,
   ) => Promise<acp.RequestPermissionResponse>
   readonly onPermissionCheck?: (
     check: AcpPermissionCheck,

@@ -43,7 +43,7 @@ import {
   exactCodeBuddyDeferredArguments,
 } from '../../agents/codebuddy.ts'
 import { codexConflictsWithTool, exactCodexMcpArguments } from '../../agents/codex.ts'
-import { plainToolRecord } from '../../agents/mcp-tool.ts'
+import { plainToolRecord, summarizeApplyPatchPresentation } from '../../agents/mcp-tool.ts'
 import { SessionLogOffset, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { toolFilesRecord } from '../../contract/tool-files.ts'
@@ -1442,7 +1442,8 @@ export async function createDshToolBridge(
       return pendingFeedback.size > 0
     },
     waitForCallsSettled: waitForAcceptedCalls,
-    presentTool(call) {
+    presentTool(call, options) {
+      const summarize = options?.summarize !== false
       if (wireProfile === 'antigravity' && isAntigravityInteractionCall(call)) return call
       const identity = identityOf(call)
       const previousName = presented.get(call.toolCallId)
@@ -1557,12 +1558,19 @@ export async function createDshToolBridge(
       }
 
       if (wireProfile !== 'antigravity') {
+        const nextInput = acceptedDeferred && deferred.params !== undefined ? deferred.params : call.rawInput
+        const patchSummary = summarize && name === 'apply_patch' ? summarizeApplyPatchPresentation(nextInput) : undefined
         return presentTeam({
           ...call,
-          ...(acceptedDeferred && deferred.params !== undefined ? { rawInput: deferred.params } : {}),
-          title: name,
+          ...(patchSummary !== undefined
+            ? { rawInput: patchSummary.rawInput }
+            : acceptedDeferred && deferred.params !== undefined
+              ? { rawInput: deferred.params }
+              : {}),
+          title: patchSummary?.title ?? name,
           name,
           ...(name === 'bash' ? { kind: 'execute' as const } : {}),
+          ...(name === 'apply_patch' ? { kind: 'edit' as const } : {}),
         })
       }
 
@@ -1572,18 +1580,21 @@ export async function createDshToolBridge(
         call.content,
         name,
       )
+      const patchSummary = summarize && name === 'apply_patch' ? summarizeApplyPatchPresentation(rawInput) : undefined
 
       // Same tool title as the native host. Transport capability names stay out of the conversation row.
       return presentTeam({
         ...call,
-        rawInput,
+        rawInput: patchSummary !== undefined ? patchSummary.rawInput : rawInput,
         rawOutput,
         ...(content !== undefined ? { content } : {}),
-        title: typeof title === 'string' && title.trim() ? title : name,
+        title: patchSummary?.title ?? (typeof title === 'string' && title.trim() ? title : name),
         name,
         ...(name === 'bash' || name === 'pwsh' || name.startsWith('terminal_') ? { kind: 'execute' as const } : {}),
         ...(name === 'read' || name === 'read_image' ? { kind: 'read' as const } : {}),
-        ...(name === 'edit' || name === 'write' || name === 'str_replace_editor' ? { kind: 'edit' as const } : {}),
+        ...(name === 'edit' || name === 'write' || name === 'apply_patch' || name === 'str_replace_editor'
+          ? { kind: 'edit' as const }
+          : {}),
         ...(name === 'glob' || name === 'grep' ? { kind: 'search' as const } : {}),
         ...(name === 'web_fetch' || name === 'web_search' ? { kind: 'fetch' as const } : {}),
       })

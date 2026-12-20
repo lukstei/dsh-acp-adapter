@@ -99,7 +99,7 @@ export interface AcpMcpLease {
     request: acp.CreateElicitationRequest,
     toolCall: acp.ToolCallUpdate | undefined,
   ): string | undefined
-  presentTool?(toolCall: acp.ToolCallUpdate): acp.ToolCallUpdate
+  presentTool?(toolCall: acp.ToolCallUpdate, options?: { readonly summarize?: boolean }): acp.ToolCallUpdate
   /** Host-proven non-execution for an exactly correlated tool reply, not a successful tool result. */
   toolControlOutcome?(toolCallId: string): AcpHostToolControlOutcome | undefined
   close(graceMs?: number): Promise<void>

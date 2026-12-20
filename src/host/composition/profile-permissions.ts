@@ -68,7 +68,10 @@ export function profilePermissionHandlers(
   const handlePermission = async (
     params: acp.RequestPermissionRequest,
     signal?: AbortSignal,
-    policy?: Pick<AcpNativePermissionBridgeDeps, 'onPolicyDenial' | 'syntheticApproval' | 'verifiedToolName'>,
+    policy?: Pick<
+      AcpNativePermissionBridgeDeps,
+      'onPolicyDenial' | 'syntheticApproval' | 'verifiedToolName' | 'policyToolCall'
+    >,
     context?: AcpPermissionReviewContext,
   ): Promise<acp.RequestPermissionResponse> => {
     const binding = host.questions()
@@ -102,6 +105,11 @@ export function profilePermissionHandlers(
         ...(runtime === undefined ? {} : { permissionProfile: runtime }),
         ...(runtime === 'antigravity' ? { nativeQuestionProfile: 'antigravity' as const } : {}),
         getAgent: binding.getAgent,
+        ...(policy?.policyToolCall !== undefined
+          ? { policyToolCall: policy.policyToolCall }
+          : context?.toolCall !== undefined
+            ? { policyToolCall: context.toolCall }
+            : {}),
         ...(context && { requestCurrent: context.current }),
         ...(binding.locale === undefined ? {} : { locale: binding.locale }),
         ...(audit === undefined ? {} : { audit }),
@@ -130,13 +138,14 @@ export function profilePermissionHandlers(
     return handle({}, signal)
   }
   return {
-    onPermissionRequest: (params, signal, onPolicyDenial, context, verifiedToolName) =>
+    onPermissionRequest: (params, signal, onPolicyDenial, context, verifiedToolName, policyToolCall) =>
       handlePermission(
         params,
         signal,
         {
           ...(onPolicyDenial && { onPolicyDenial }),
           ...(verifiedToolName !== undefined && { verifiedToolName }),
+          ...(policyToolCall !== undefined && { policyToolCall }),
         },
         context,
       ),

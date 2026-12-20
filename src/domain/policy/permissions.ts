@@ -113,6 +113,8 @@ export interface AcpNativePermissionBridgeDeps {
   /** Resolved by the adapter runtime, never from Agent-supplied metadata. */
   readonly permissionProfile?: string | undefined
   readonly riskReviewer?: PermissionRiskReviewer
+  /** Unmodified wire toolCall passed to external permission policy instead of the presented summary. */
+  readonly policyToolCall?: acp.ToolCallUpdate
   /** The Host user explicitly chose to answer this class of DSH tool requests. */
   readonly humanReviewOnly?: true | 'review-unavailable' | 'review-model-unavailable'
   readonly getAgent: () => unknown
@@ -675,6 +677,7 @@ export function createAcpNativePermissionHandler(
         : undefined
     let humanCard = reviewable && (reviewer !== undefined || deps.humanReviewOnly !== undefined)
     let reviewCall = params.toolCall
+    let policyToolCall = deps.policyToolCall
     let agent: unknown
     try {
       assertBounds(params.toolCall.toolCallId, params.options)
@@ -700,6 +703,7 @@ export function createAcpNativePermissionHandler(
         ]
         params = structuredClone(params)
         reviewCall = reviewer?.toolCall === undefined ? params.toolCall : structuredClone(reviewer.toolCall)
+        if (policyToolCall !== undefined) policyToolCall = structuredClone(policyToolCall)
         if (team !== undefined) params.toolCall = withDshTeamPermissionPresentation(params.toolCall, team)
       }
     } catch {
@@ -822,7 +826,7 @@ export function createAcpNativePermissionHandler(
           requestId: id,
           profile: deps.permissionProfile ?? 'generic',
           ...(deps.verifiedToolName !== undefined && { dshTool: { name: deps.verifiedToolName } }),
-          params,
+          params: policyToolCall === undefined ? params : { ...params, toolCall: policyToolCall },
           ...(signal === undefined ? {} : { signal }),
         })
         // A registered rule can explicitly return not-applicable to end its chain in a human card.
