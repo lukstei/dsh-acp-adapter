@@ -43,7 +43,9 @@ it('publishes a rehydratable form while keeping host-only Agent validation', asy
   delete schema.dict!.reviewSelection!.meta.volatile
   delete schema.dict!.highRiskAction!.meta.volatile
   delete schema.dict!.devinReviewModel!.meta.volatile
-  const value = { agents: { codex: { name: 'Codex', command: 'codex-acp', args: [], env: {} } } }
+  const value = {
+    agents: { codex: { name: 'Codex', command: 'codex-acp', args: [], env: {}, modelDefaultReasoningEfforts: {} } },
+  }
   expect(schema({ ...value, searchableModelPicker: true })).toEqual({
     ...value,
     searchableModelPicker: true,

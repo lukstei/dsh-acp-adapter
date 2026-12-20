@@ -139,11 +139,12 @@ describe('native ACP permission bridge', () => {
       ...params([...options, option('all', 'Always allow', 'allow_always')]),
       toolCall: { toolCallId: 's', name: 'terminal_send', kind: 'execute', rawInput },
     })
-    const question = ask.mock.lastCall![0].questions[0]!
-    expect(question.question).toContain('交还给 Agent')
-    expect(question.question).not.toContain('未提供命令')
-    expect(question.question).toContain(JSON.stringify(rawInput, null, 2))
-    expect(question.detail).toContain('pty-1')
+    // Local fork (H-N-12): standard allow_always approvals stay on the binary card.
+    const sendApproval = approval.request.mock.lastCall![0]
+    expect(sendApproval.displayReason?.zh).toContain('交还给 Agent')
+    expect(sendApproval.reason).not.toContain('未提供命令')
+    expect(sendApproval.reason).toContain(JSON.stringify(rawInput, null, 2))
+    expect(sendApproval.reason).toContain('pty-1')
   })
 
   it('localizes question details and disambiguation while retaining Agent labels and option ids', async () => {

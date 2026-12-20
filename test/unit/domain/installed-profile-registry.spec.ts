@@ -511,7 +511,9 @@ describe('acpSettingsSchema', () => {
 
   it('publishes a native volatile Config and validates before producing a reference', () => {
     const config = Config({ agents: { custom: { name: 'Custom', command: 'custom' } } })
-    expect(config.agents.get()).toEqual({ custom: { name: 'Custom', command: 'custom', args: [], env: {} } })
+    expect(config.agents.get()).toEqual({
+      custom: { name: 'Custom', command: 'custom', args: [], env: {}, modelDefaultReasoningEfforts: {} },
+    })
     expect(Object.isFrozen(config.agents.get())).toBe(true)
     expect(() => Config({ agents: { custom: { name: 'Custom' } } })).toThrow()
     expect(Config.dict?.agents?.meta.volatile).toBe(true)
