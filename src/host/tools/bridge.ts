@@ -728,6 +728,8 @@ export async function createDshToolBridge(
       if (requestId !== undefined) activeCalls.get(requestId)?.abort()
     })
     server.setRequestHandler('tools/list', async () => {
+      // Antigravity defers MCP tools behind call_mcp_tool by default; mark every enabled tool eager for parity.
+      const alwaysLoadMeta = wireProfile === 'antigravity' ? { _meta: { 'antigravity/alwaysLoad': true } } : undefined
       const tools = [...definitions]
         .filter(([, definition]) => directory.isDefinitionLive(definition, false))
         .map(([name]) => ({
@@ -737,6 +739,7 @@ export async function createDshToolBridge(
             ...visible.get(name)!.parameters,
             type: 'object' as const,
           },
+          ...alwaysLoadMeta,
         }))
       if (liveDiagnosticTraceEnabled()) {
         collectLiveDiagnostic(() =>

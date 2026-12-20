@@ -3409,6 +3409,95 @@ describe('session-owned native Teams MCP bridge', () => {
       identitySource: 'antigravity-meta',
     })
 
+    const eagerMcpGlob: RequestPermissionRequest = {
+      ...permission(),
+      toolCall: {
+        toolCallId: 'agy-glob-eager',
+        name: `mcp_${server.name}_${globName}`,
+        title: `Run mcp_${server.name}_${globName}`,
+        kind: 'other',
+      },
+    }
+    expect(await lease.inspectPermission!(eagerMcpGlob)).toMatchObject({
+      reason: 'approval-required',
+      toolName: globName,
+      verifiedToolName: globName,
+      identitySource: 'name',
+      structuredIdentityPresent: true,
+      titleMatchesCurrentTool: true,
+    })
+    expect(lease.presentTool!(eagerMcpGlob.toolCall)).toMatchObject({
+      name: globName,
+      title: globName,
+    })
+
+    const eagerForeign: RequestPermissionRequest = {
+      ...permission(),
+      toolCall: {
+        toolCallId: 'agy-glob-eager-foreign',
+        name: `mcp_dshteam_foreign_${globName}`,
+        title: `Run mcp_dshteam_foreign_${globName}`,
+        kind: 'other',
+      },
+    }
+    expect(await lease.inspectPermission!(eagerForeign)).toMatchObject({
+      reason: 'identity-unmatched',
+      identitySource: 'name',
+      titleMatchesCurrentTool: false,
+    })
+
+    const eagerTitleOnly: RequestPermissionRequest = {
+      ...permission(),
+      toolCall: {
+        toolCallId: 'agy-glob-eager-title-only',
+        title: `Run mcp_${server.name}_${globName}`,
+        kind: 'other',
+      },
+    }
+    expect(await lease.inspectPermission!(eagerTitleOnly)).toMatchObject({
+      reason: 'identity-unmatched',
+      structuredIdentityPresent: false,
+      titleMatchesCurrentTool: true,
+    })
+    expect(lease.presentTool!(eagerTitleOnly.toolCall)).toMatchObject({
+      name: globName,
+      title: globName,
+    })
+
+    for (const [label, meta] of [
+      ['claudeCode', { claudeCode: { toolName: `mcp__${server.name}__${globName}` } }],
+      ['cognition.ai/toolName', { 'cognition.ai/toolName': `mcp__${server.name}__${globName}` }],
+    ] as const) {
+      const eagerWithProtocolMeta: RequestPermissionRequest = {
+        ...permission(),
+        toolCall: {
+          toolCallId: `agy-glob-eager-meta-${label}`,
+          name: `mcp_${server.name}_${globName}`,
+          title: `Run mcp_${server.name}_${globName}`,
+          kind: 'other',
+          _meta: meta,
+        },
+      }
+      expect(await lease.inspectPermission!(eagerWithProtocolMeta)).toMatchObject({
+        reason: 'identity-unmatched',
+        identitySource: 'antigravity-meta',
+      })
+    }
+
+    const eagerMetaConflict: RequestPermissionRequest = {
+      ...permission(),
+      toolCall: {
+        toolCallId: 'agy-glob-eager-meta-conflict',
+        name: `mcp_${server.name}_${globName}`,
+        title: `Run mcp_${server.name}_${globName}`,
+        kind: 'other',
+        _meta: { server: 'dshteam_foreign' },
+      },
+    }
+    expect(await lease.inspectPermission!(eagerMetaConflict)).toMatchObject({
+      reason: 'identity-unmatched',
+    })
+
     const conflictingMetadata = [
       { is_mcp_tool_call: false, mcp: { server: server.name, tool: globName } },
       { server: 'dshteam_foreign', mcp: { server: server.name, tool: globName } },
@@ -3748,4 +3837,38 @@ setInterval(() => {}, 1 << 30);
       rawOutput: 'original output',
     })
   })
+
+  it('always marks every tool eager for antigravity and omits _meta for other profiles', async () => {
+    const agy = await setup('antigravity', ['apply_patch', 'todo_write', 'git_review_present', 'kanban_add_link'], false)
+    agy.lease.beginPrompt(new AbortController().signal)
+    const agyListed = await rawMcp(agy.server, { id: 1, method: 'tools/list', params: {} }, '2025-03-26')
+    const agyBody = (await agyListed.json()) as {
+      result: { tools: Array<{ name: string; _meta?: Record<string, unknown> }> }
+    }
+    expect(agyBody.result.tools.length).toBeGreaterThan(0)
+    for (const tool of agyBody.result.tools) {
+      expect(tool._meta).toEqual({ 'antigravity/alwaysLoad': true })
+    }
+
+    const claude = await setup('claude', ['apply_patch', 'todo_write'], false)
+    claude.lease.beginPrompt(new AbortController().signal)
+    const claudeListed = await rawMcp(claude.server, { id: 1, method: 'tools/list', params: {} }, '2025-03-26')
+    const claudeBody = (await claudeListed.json()) as {
+      result: { tools: Array<{ name: string; _meta?: Record<string, unknown> }> }
+    }
+    for (const tool of claudeBody.result.tools) {
+      expect(tool._meta).toBeUndefined()
+    }
+
+    const codex = await setup('codex', ['apply_patch'], false)
+    codex.lease.beginPrompt(new AbortController().signal)
+    const codexListed = await rawMcp(codex.server, { id: 1, method: 'tools/list', params: {} }, '2025-03-26')
+    const codexBody = (await codexListed.json()) as {
+      result: { tools: Array<{ name: string; _meta?: Record<string, unknown> }> }
+    }
+    for (const tool of codexBody.result.tools) {
+      expect(tool._meta).toBeUndefined()
+    }
+  })
+
 })

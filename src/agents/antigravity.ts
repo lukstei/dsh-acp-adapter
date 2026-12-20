@@ -60,8 +60,23 @@ export function antigravityToolIdentity(
   const mcp = plainToolRecord(metadata?.mcp)
   const hasMetadataIdentity =
     metadata !== undefined &&
-    ['mcp', 'is_mcp_tool_call', 'server', 'serverName', 'tool', 'toolName'].some((key) => Object.hasOwn(metadata, key))
+    [
+      'mcp',
+      'is_mcp_tool_call',
+      'server',
+      'serverName',
+      'tool',
+      'toolName',
+      'claudeCode',
+      'cognition.ai/toolName',
+    ].some((key) => Object.hasOwn(metadata, key))
   if (metadata === undefined || mcp === undefined) {
+    if (!hasMetadataIdentity && typeof call.name === 'string') {
+      const eagerPrefix = `mcp_${serverName}_`
+      if (call.name.startsWith(eagerPrefix) && call.name.length > eagerPrefix.length) {
+        return { tool: call.name.slice(eagerPrefix.length), source: 'name' }
+      }
+    }
     return {
       ...(call.name == null ? {} : { source: 'name' }),
       ...(hasMetadataIdentity ? { source: 'antigravity-meta' } : {}),
@@ -78,7 +93,8 @@ export function antigravityToolIdentity(
     call.name == null ||
     call.name === tool ||
     call.name === `mcp__${serverName}__${tool}` ||
-    call.name === `${serverName}_${tool}`
+    call.name === `${serverName}_${tool}` ||
+    call.name === `mcp_${serverName}_${tool}`
   const claudeCode = plainToolRecord(metadata.claudeCode)
   const claudeIdentityValid =
     !Object.hasOwn(metadata, 'claudeCode') ||
@@ -107,8 +123,11 @@ export function antigravityToolIdentity(
 
 /** An unqualified title may identify a presentation row, never a permission. */
 export function antigravityTitledTool(title: unknown, serverName: string): string | undefined {
-  const prefix = `${serverName}_`
-  return typeof title === 'string' && title.startsWith(prefix) ? title.slice(prefix.length) : undefined
+  if (typeof title !== 'string') return undefined
+  for (const prefix of [`${serverName}_`, `Run mcp_${serverName}_`]) {
+    if (title.startsWith(prefix) && title.length > prefix.length) return title.slice(prefix.length)
+  }
+  return undefined
 }
 
 export function antigravityPresentationTool(call: ToolCallUpdate, serverName: string): string | undefined {
@@ -117,7 +136,8 @@ export function antigravityPresentationTool(call: ToolCallUpdate, serverName: st
     (call.name == null ||
       call.name === name ||
       call.name === `mcp__${serverName}__${name}` ||
-      call.name === `${serverName}_${name}`)
+      call.name === `${serverName}_${name}` ||
+      call.name === `mcp_${serverName}_${name}`)
     ? name
     : undefined
 }
