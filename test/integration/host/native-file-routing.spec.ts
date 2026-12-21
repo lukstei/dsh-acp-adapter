@@ -915,11 +915,12 @@ it('routes a multi-option patch to the external policy with the original choices
   const { run, allow, reject } = await patchApproval('claude')
   const f = patchPolicy('claude')
   const options = [allow, { optionId: 'always', kind: 'allow_always' as const, name: 'Always' }, reject]
-  f.evaluateExternal.mockResolvedValueOnce('allow-once')
+  // Local fork (H-N-12): one allow_always beside allow_once/reject_once uses the binary policy seam.
+  f.evaluate.mockResolvedValueOnce({ decision: 'allow-once' })
   const input = { input: patchInput }
   expect((await run(input, { handler: f.handler, options })).result).toEqual({ outcome: 'selected', optionId: 'ok' })
-  expect(f.evaluateExternal.mock.calls[0]![0].params).toMatchObject({ options, toolCall: { rawInput: input } })
-  expect(f.evaluate).not.toHaveBeenCalled()
+  expect(f.evaluate.mock.calls[0]![0].params).toMatchObject({ options, toolCall: { rawInput: input } })
+  expect(f.evaluateExternal).not.toHaveBeenCalled()
   expect(f.ask).not.toHaveBeenCalled()
 })
 
