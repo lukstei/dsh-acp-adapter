@@ -238,10 +238,11 @@ describe('native ACP permission bridge', () => {
       ...params([...options, option('all', 'Always allow', 'allow_always')]),
       toolCall: { ...toolCall, name: 'read_handoff_history' },
     })
-    const question = ask.mock.lastCall![0].questions[0]!.question
-    expect(question).toContain('交接前')
-    expect(question).not.toContain('会话搜索')
-    expect(question).toContain('timeline')
+    // Local fork (H-N-12): standard allow_always approvals stay on the binary card.
+    const handoffApproval = approval.request.mock.lastCall![0]
+    expect(handoffApproval.displayReason?.zh).toContain('交接前')
+    expect(handoffApproval.displayReason?.zh).not.toContain('会话搜索')
+    expect(handoffApproval.reason).toContain('timeline')
   })
 
   it('shows sidebar access only for verified DSH terminal requests and preserves all approval facts', async () => {

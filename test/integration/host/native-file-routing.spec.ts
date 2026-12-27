@@ -628,9 +628,11 @@ it.each(['codex', 'codebuddy'] as const)(
     const identity =
       profile === 'codex' ? { tool: 'read', metadata: { is_mcp_tool_call: true } } : { tool: 'DeferExecuteTool' }
     const options = [
+      // Local fork (H-N-12): a second allow_always keeps the test on the question card.
       { ...allow, kind: 'allow_always' as const, optionId: 'persistent', name: 'Always Allow' },
       reject,
       allow,
+      { ...allow, kind: 'allow_always' as const, optionId: 'persistent-other', name: 'Always Allow Other' },
     ]
     const result = await run(raw, { ...identity, kind: 'execute', handler, options })
     expect(result.result).toEqual({ outcome: 'selected', optionId: reject.optionId })
