@@ -1020,22 +1020,34 @@ export async function createDshToolBridge(
               definition.name === 'subagent' && callAdmission
                 ? reviewIntents?.spawnResult(agent.session, callAdmission.turn, agent.session.seq, args.prompt)
                 : undefined
-            batch = await withFileObservations(ctx, agent.session, hostCallId, definition.name, args, () =>
-              agents.withInitiator(agent, () =>
-                tools.execute({
-                  calls: [
-                    {
-                      type: 'tool-call',
-                      id: hostCallId as never,
-                      name: definition.name,
-                      arguments: JSON.stringify(args),
-                    },
-                  ],
-                  agent,
-                  ...(callAdmission === undefined ? {} : { toolStep: callAdmission.toolStep }),
-                  signal: bodySignal,
-                }),
-              ),
+            const readDefinition = definitions.get('read')
+            const editorDefinition = definitions.get('str_replace_editor')
+            const hasDshRead =
+              (readDefinition !== undefined && directory.isDefinitionLive(readDefinition)) ||
+              (editorDefinition !== undefined && directory.isDefinitionLive(editorDefinition))
+            batch = await withFileObservations(
+              ctx,
+              agent.session,
+              hostCallId,
+              definition.name,
+              args,
+              () =>
+                agents.withInitiator(agent, () =>
+                  tools.execute({
+                    calls: [
+                      {
+                        type: 'tool-call',
+                        id: hostCallId as never,
+                        name: definition.name,
+                        arguments: JSON.stringify(args),
+                      },
+                    ],
+                    agent,
+                    ...(callAdmission === undefined ? {} : { toolStep: callAdmission.toolStep }),
+                    signal: bodySignal,
+                  }),
+                ),
+              hasDshRead,
             )
             if (batch.results.length !== 1 || batch.results[0]?.callId !== hostCallId) {
               throw new ToolBatchExecutionError(new Error('ACP_HOST_TOOL_RESULT_MISMATCH'), batch)

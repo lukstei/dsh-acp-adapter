@@ -105,6 +105,7 @@ export async function withFileObservations(
   name: string,
   args: Record<string, unknown>,
   execute: () => Promise<ToolBatchResult>,
+  hasDshRead = true,
 ): Promise<ToolBatchResult> {
   const program = isProgramTool(name)
   if (!program && !['read', 'write', 'edit', 'apply_patch', 'str_replace_editor'].includes(name)) return execute()
@@ -191,9 +192,9 @@ export async function withFileObservations(
           if (!keys.has(target.targetKey)) keys.set(target.targetKey, reserveLocalFileMutation(target.targetKey))
           mutations.set(exec, keys)
         }
-        // With no live baseline, allow creation only. The execution host checks
-        // existence atomically and rejects edits/deletes pending a complete read.
-        return seen ?? (versions.restored ? { kind: 'absent' as const } : undefined)
+        // With no live baseline, allow creation only when this bridge exposes a DSH read tool.
+        // The execution host checks existence atomically and rejects edits/deletes pending a complete read.
+        return seen ?? (versions.restored && hasDshRead ? { kind: 'absent' as const } : undefined)
       }
       remove.push(
         ctx.on(

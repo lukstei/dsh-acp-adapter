@@ -252,6 +252,48 @@ it.each(['AA', 'MM', 'AM', 'MA', 'RA', 'RM'])(
   },
 )
 
+it('allows apply_patch and write on a restored session when DSH read is routed to the agent', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'acp-restored-no-read-'))
+  cleanup.push(async () => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const file_path = join(dir, 'config.txt')
+  writeFileSync(file_path, 'line1\nold\nline3\n')
+  const f = await localHost()
+  f.set(['read'])
+  beginFileSession(f.agent.session, true)
+  const { client, list } = await f.open()
+  expect(await list()).not.toContain('read')
+  const patch = await client.callTool({
+    name: 'apply_patch',
+    arguments: {
+      input: [
+        '*** Begin Patch',
+        `*** Update File: ${file_path}`,
+        '@@',
+        ' line1',
+        '-old',
+        '+new',
+        ' line3',
+        '*** End Patch',
+      ].join('\n'),
+    },
+  })
+  expect(patch.isError).not.toBe(true)
+  expect(readFileSync(file_path, 'utf8')).toBe('line1\nnew\nline3\n')
+  // An explicit write of an unseen file on a separate restored session also succeeds.
+  const f2 = await localHost()
+  f2.set(['read'])
+  beginFileSession(f2.agent.session, true)
+  const second = await f2.open()
+  const written = await second.client.callTool({
+    name: 'write',
+    arguments: { file_path, content: 'overwritten\n' },
+  })
+  expect(written.isError).not.toBe(true)
+  expect(readFileSync(file_path, 'utf8')).toBe('overwritten\n')
+})
+
 it('accepts a complete paged reread after restart only for the same file version and interface', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'acp-pages-'))
   cleanup.push(async () => {
